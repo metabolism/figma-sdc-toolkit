@@ -1,0 +1,17 @@
+{
+  "name": "@steroids/figma-sdc-plugin",
+  "version": "0.13.0",
+  "private": true,
+  "scripts": {
+    "build:ui": "vite build --mode ui",
+    "build:code": "vite build --mode code",
+    "build": "npm run build:ui && npm run build:code",
+    "dev:ui": "vite build --mode ui --watch",
+    "dev:code": "vite build --mode code --watch"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.100.0",
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

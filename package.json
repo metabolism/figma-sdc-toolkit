@@ -1,0 +1,18 @@
+{
+  "name": "figma-sdc-toolkit",
+  "version": "0.13.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:bridge": "npm --workspace=packages/vite-bridge run build",
+    "build:plugin": "npm --workspace=packages/figma-plugin run build",
+    "dev:plugin": "npm --workspace=packages/figma-plugin run dev:code",
+    "pack:standalone": "npm run build:plugin && node scripts/pack-standalone.mjs",
+    "build": "npm run build:bridge && npm run build:plugin"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

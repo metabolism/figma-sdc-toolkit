@@ -1,0 +1,19 @@
+{
+  "name": "Figma to Drupal SDC Exporter",
+  "id": "steroids-figma-sdc-exporter",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "documentAccess": "dynamic-page",
+  "editorType": ["figma", "dev"],
+  "capabilities": ["inspect"],
+  "networkAccess": {
+    "allowedDomains": [
+      "http://localhost:5173"
+    ],
+    "devAllowedDomains": [
+      "http://localhost:5173"
+    ],
+    "reasoning": "Synchronisation directe des tokens SCSS et composants SDC avec le serveur Vite local du thème."
+  }
+}

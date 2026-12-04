@@ -1,0 +1,126 @@
+{
+  "themeName": "steroids",
+  "componentsDir": "components",
+  "categories": [
+    "foundations",
+    "highlights",
+    "blocks",
+    "sections"
+  ],
+  "defaultCategory": "foundations",
+  "tokensDir": "assets/scss/tokens",
+  "scssPrelude": "assets/scss/sdc",
+  "remBase": 10,
+  "pxThreshold": 10,
+  "tokens": {
+    "themesOutputFile": "_themes.scss",
+    "responsiveOutputFile": "_responsive.scss",
+    "typographyOutputFile": "_typography.scss",
+    "primitivesCollections": [
+      "primitives",
+      "colors"
+    ],
+    "responsiveCollection": "responsive",
+    "responsiveBaseModeMatch": "1440",
+    "responsiveModeMediaMap": {
+      "1920": "$from-4k",
+      "tablette": "$to-tablet",
+      "tablet": "$to-tablet",
+      "mobile": "$to-phone"
+    },
+    "scopeAttribute": "data-brand",
+    "defaultScope": "kuoni",
+    "collectionScopePrefix": "mapped-",
+    "modeScopedCollections": [
+      "components-tokens"
+    ],
+    "darkModeMatch": "dark|sombre",
+    "lightModeMatch": "light|clair|default",
+    "darkSelector": "[data-mode=\"dark\"]",
+    "excludeTokenPatterns": [
+      "^button/icons/"
+    ],
+    "nameReplacements": [
+      {
+        "pattern": "^space/(.+?)\\s+\\d+(?:\\.\\d+)?(?:px)?$",
+        "replacement": "space/$1"
+      },
+      {
+        "pattern": "^grid/colums$",
+        "replacement": "grid/columns"
+      }
+    ],
+    "fontRoleMappings": {
+      "primary": [
+        "heading",
+        "title",
+        "primary",
+        "display"
+      ],
+      "secondary": [
+        "body",
+        "text",
+        "secondary"
+      ]
+    }
+  },
+  "typography": {
+    "stripLeadingFolders": 1,
+    "preferredSourcePrefix": "Kuoni/",
+    "excludePrefixes": [
+      "Mobile/",
+      "Paragraphes/",
+      "Title/"
+    ],
+    "collapseFontVariants": true,
+    "renameSegments": {}
+  },
+  "component": {
+    "ignoredProps": [
+      "brand",
+      "_mode",
+      "mode"
+    ],
+    "statePropNames": [
+      "states",
+      "state",
+      "etat",
+      "états"
+    ],
+    "collapseAnimationClones": true,
+    "preferSassSpaceAliases": true,
+    "sassSpaceAliasMap": {
+      "--space-4xs": "$space-4xs",
+      "--space-3xs": "$space-3xs",
+      "--space-2xs": "$space-2xs",
+      "--space-xs": "$space-xs",
+      "--space-s": "$space-s",
+      "--space-md": "$space-m",
+      "--space-lg": "$space-l",
+      "--space-xl": "$space-xl",
+      "--space-2xl": "$space-2xl",
+      "--space-3xl": "$space-3xl"
+    },
+    "responsiveProp": {
+      "propName": "desktop",
+      "baseValue": "Yes",
+      "mobileValue": "No",
+      "mediaQuery": "$to-phone"
+    },
+    "propNameMap": {
+      "libelle": "label",
+      "sous_texte": "subtext"
+    }
+  },
+  "icons": {
+    "outputDir": "assets/media/icons",
+    "stripNamePrefixes": [
+      "Icône /",
+      "Icone /",
+      "Icon /"
+    ],
+    "replaceMonochromeWithCurrentColor": true,
+    "generateSprite": false,
+    "spriteFilename": "_sprite.svg"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["@figma/plugin-typings"],
+    "lib": ["ES2017", "DOM"]
+  },
+  "include": ["src/**/*", "vite.config.ts"]
+}
