@@ -181,33 +181,69 @@ export async function scanAndExportIcons(
 
   const candidateNodes: SceneNode[] = [];
 
-  function walk(node: SceneNode) {
+  function isUiComponentVariantSet(cs: ComponentSetNode): boolean {
+    const propKeys = Object.keys(cs.componentPropertyDefinitions || {});
+    if (propKeys.length > 1) return true;
+    return propKeys.some((k) =>
+      /^(type|states?|états?|etats?|brand|marque|mode|content|desktop)$/i.test(
+        k.replace(/#.*$/, "").trim()
+      )
+    );
+  }
+
+  async function walk(node: SceneNode) {
     if (!node.visible) return;
 
     // Ignore les curseurs de démo Figma
     if (/^cursor[-_/\s]/i.test(node.name.trim())) return;
 
-    // Cas 1 : l'utilisateur a sélectionné directement une icône ou le parcours tombe sur un COMPONENT / INSTANCE d'icône (<= 64x64, sans texte, avec vecteur)
+    // Ignore les ComponentSet de composants UI (ex: variantes icon-only 43x43 de Button !)
+    if (node.type === "COMPONENT_SET" && isUiComponentVariantSet(node)) {
+      return;
+    }
+
     if (
       (node.type === "COMPONENT" || node.type === "INSTANCE") &&
       isIconSizedBox(node, 64) &&
       !hasVisibleTextInside(node) &&
       hasAnyVectorGraphicInside(node)
     ) {
+      if (
+        node.type === "COMPONENT" &&
+        node.parent &&
+        node.parent.type === "COMPONENT_SET" &&
+        isUiComponentVariantSet(node.parent)
+      ) {
+        return;
+      }
+      if (node.type === "INSTANCE") {
+        const main = await node.getMainComponentAsync();
+        if (
+          main &&
+          main.parent &&
+          main.parent.type === "COMPONENT_SET" &&
+          isUiComponentVariantSet(main.parent)
+        ) {
+          // C'est une instance d'un bouton icon-only : on descend éventuellement chercher son icône interne plutôt que d'exporter le bouton !
+          for (const ch of node.children) {
+            await walk(ch);
+          }
+          return;
+        }
+      }
       candidateNodes.push(node);
-      // Ne descend PAS dans les sous-groupes internes (`group`, `icon`) de l'icône !
       return;
     }
 
     if ("children" in node) {
       for (const ch of node.children) {
-        walk(ch);
+        await walk(ch);
       }
     }
   }
 
   for (const r of roots) {
-    walk(r);
+    await walk(r);
   }
 
   // Fallback si la planche d'icônes utilise de simples FRAMEs 24x24 (ni COMPONENT ni INSTANCE)

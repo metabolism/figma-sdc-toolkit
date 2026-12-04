@@ -89,6 +89,16 @@ export function getNormalizedComponentConfig(
       "--space-3xl": "$space-3xl",
     },
     propNameMap: c.propNameMap || {},
+    audit: Object.assign(
+      {
+        requireDescription: true,
+        requireTextStyles: true,
+        requireBoundColors: true,
+        requireBoundSpacing: true,
+        disallowedFontFamilies: ["Inter"],
+      },
+      c.audit || {}
+    ),
     responsiveProp: c.responsiveProp || {
       propName: (config.responsive && config.responsive.propName) || "desktop",
       baseValue: (config.responsive && config.responsive.baseValue) || "Yes",

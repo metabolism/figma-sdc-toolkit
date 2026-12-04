@@ -14,6 +14,7 @@ type PluginMessage =
   | { type: "SCAN_TOKENS"; config: SdcConfig }
   | { type: "GENERATE_COMPONENT"; options: ComponentGenerateOptions; config: SdcConfig }
   | { type: "DUMP_DIAGNOSTIC"; config: SdcConfig }
+  | { type: "FOCUS_NODE"; nodeId: string }
   | {
       type: "SCAN_ICONS";
       config: SdcConfig;
@@ -182,6 +183,21 @@ figma.ui.onmessage = async (msg: PluginMessage) => {
         err instanceof Error ? err.message : "Erreur lors de l'export des icônes SVG";
       figma.notify(message, { error: true });
       figma.ui.postMessage({ type: "ICONS_ERROR" });
+    }
+    return;
+  }
+
+  if (msg.type === "FOCUS_NODE") {
+    try {
+      const node = await figma.getNodeByIdAsync(msg.nodeId);
+      if (node && "visible" in node) {
+        figma.currentPage.selection = [node as SceneNode];
+        figma.viewport.scrollAndZoomIntoView([node as SceneNode]);
+      } else {
+        figma.notify("Calque introuvable sur la page active.", { error: true });
+      }
+    } catch {
+      figma.notify("Impossible de cibler ce calque.", { error: true });
     }
     return;
   }

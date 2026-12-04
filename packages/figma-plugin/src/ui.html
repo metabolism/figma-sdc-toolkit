@@ -292,6 +292,7 @@
         padding: 4px 2px;
       }
       .icon-cell {
+        position: relative;
         border: 1px solid #e2e8f0;
         border-radius: 4px;
         padding: 6px 4px;
@@ -302,10 +303,41 @@
         background: #f8fafc;
         color: #0f172a;
         cursor: pointer;
+        user-select: none;
       }
-      .icon-cell.active {
+      .icon-cell.selected {
         border-color: #0f172a;
-        background: #e2e8f0;
+        background: #eff6ff;
+      }
+      .icon-cell.focused {
+        box-shadow: 0 0 0 1.5px #2563eb;
+      }
+      .icon-cell__check {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #ffffff;
+        font-size: 8px;
+        line-height: 10px;
+        text-align: center;
+      }
+      .icon-cell.selected .icon-cell__check {
+        background: #0f172a;
+        border-color: #0f172a;
+      }
+      .link-btn {
+        border: none;
+        background: none;
+        padding: 0;
+        font-size: 10px;
+        color: #2563eb;
+        cursor: pointer;
+        text-decoration: underline;
       }
       .icon-cell__svg {
         width: 20px;
@@ -327,6 +359,50 @@
         overflow: hidden;
         text-overflow: ellipsis;
         font-family: ui-monospace, monospace;
+      }
+      .audit-item--error {
+        background: #fef2f2;
+        border-left-color: #ef4444;
+      }
+      .audit-item__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        margin-bottom: 2px;
+      }
+      .btn-focus-node {
+        font-size: 9px;
+        padding: 1px 5px;
+        border-radius: 3px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #334155;
+        flex-shrink: 0;
+      }
+      .btn-focus-node:hover {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+      }
+      .ready-banner {
+        padding: 5px 8px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      .ready-banner--ok {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ready-banner--warn {
+        background: #fffbeb;
+        color: #92400e;
+      }
+      .ready-banner--error {
+        background: #fef2f2;
+        color: #991b1b;
       }
     </style>
   </head>
@@ -413,7 +489,6 @@
           <div class="row" style="gap: 4px;"><button id="btn-dump-diag" title="Exporte l'arbre Figma complet en JSON pour analyse" disabled>Dump JSON</button><button id="btn-generate-sdc" class="primary" disabled>Analyser</button></div>
         </div>
 
-        <div id="selection-props-badges" class="meta-badges" style="display: none;"></div>
 
         <div id="comp-form" style="display: none; margin-top: 6px; border-top: 1px solid #f1f5f9; padding-top: 4px;">
           <div class="field-row">
@@ -440,14 +515,25 @@
 
       <div id="comp-preview-box" class="card" style="display: none; flex: 1; flex-direction: column;">
         <div class="subtabs">
-          <button class="subtab-btn comp-subtab active" data-cfile="yml" id="tab-comp-yml">.component.yml</button>
+          <button class="subtab-btn comp-subtab active" data-cfile="yml" id="tab-comp-yml">.yml</button>
           <button class="subtab-btn comp-subtab" data-cfile="twig" id="tab-comp-twig">.twig</button>
           <button class="subtab-btn comp-subtab" data-cfile="scss" id="tab-comp-scss">.scss</button>
+          <button class="subtab-btn comp-subtab" data-cfile="audit" id="tab-comp-audit">Audit DA</button>
         </div>
 
-        <div id="comp-file-path" class="path-hint"></div>
-        <textarea id="comp-code-editor" class="code-editor" spellcheck="false"></textarea>
-        <div id="comp-notes" class="muted" style="margin-top: 4px;"></div>
+        <div id="comp-code-container" style="display: flex; flex-direction: column; flex: 1;">
+          <div id="comp-file-path" class="path-hint"></div>
+          <textarea id="comp-code-editor" class="code-editor" spellcheck="false"></textarea>
+          <div id="comp-notes" class="muted" style="margin-top: 4px;"></div>
+        </div>
+
+        <div id="comp-audit-container" style="display: none; flex-direction: column; flex: 1;">
+          <div id="comp-ready-banner" class="ready-banner"></div>
+          <div id="comp-audit-list" class="audit-list" style="flex: 1;"></div>
+          <div class="row" style="margin-top: 6px;">
+            <button id="btn-copy-da-report">Copier le retour DA (Markdown)</button>
+          </div>
+        </div>
 
         <div class="checks">
           <label><input type="checkbox" id="chk-write-yml" checked /> Écrire <code>.component.yml</code></label>
@@ -504,11 +590,19 @@
       </div>
 
       <div id="icons-preview-box" class="card" style="display: none; flex: 1; flex-direction: column;">
+        <div class="row" style="justify-content: space-between; margin-bottom: 4px;">
+          <span id="icons-sel-count" class="muted">0 sélectionnée(s)</span>
+          <div class="row" style="gap: 8px;">
+            <button type="button" id="btn-icons-sel-all" class="link-btn">Tout cocher</button>
+            <button type="button" id="btn-icons-sel-none" class="link-btn">Tout décocher</button>
+          </div>
+        </div>
+
         <div id="icons-grid" class="icon-grid"></div>
 
         <div style="margin-top: 6px; display: flex; flex-direction: column; flex: 1;">
           <div id="icon-selected-path" class="path-hint"></div>
-          <textarea id="icon-code-editor" class="code-editor" style="min-height: 95px;" spellcheck="false"></textarea>
+          <textarea id="icon-code-editor" class="code-editor" style="min-height: 90px;" spellcheck="false"></textarea>
         </div>
 
         <div id="icons-conflict-box" class="conflict-alert" style="display: none;">
@@ -520,7 +614,8 @@
         </div>
 
         <div class="row" style="margin-top: 6px;">
-          <button id="btn-write-icons" class="primary">Écrire toutes les icônes</button>
+          <button id="btn-write-selected-icons" class="primary" disabled>Exporter la sélection (0)</button>
+          <button id="btn-write-icons">Tout exporter</button>
         </div>
       </div>
     </div>

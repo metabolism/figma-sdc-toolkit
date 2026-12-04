@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const BRIDGE_VERSION = "0.13.0";
+const BRIDGE_VERSION = "0.15.0";
 
 function resolveSafeTargetPath(resolvedRoot, relativePath) {
   const normalizedRel = path

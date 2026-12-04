@@ -56,7 +56,7 @@ type TokenViewKey = "themesScss" | "responsiveScss" | "typographyScss" | "audit"
 let currentTokens: TokensScanResult | null = null;
 let activeView: TokenViewKey = "themesScss";
 
-type CompFileKey = "yml" | "twig" | "scss";
+type CompFileKey = "yml" | "twig" | "scss" | "audit";
 let currentComp: ComponentExportResult | null = null;
 let activeCompTab: CompFileKey = "yml";
 
@@ -81,7 +81,6 @@ const lblChkThemes = document.getElementById("lbl-chk-themes")!;
 
 // Elements Onglet 2 (Composant SDC)
 const selectionSummaryEl = document.getElementById("selection-summary")!;
-const selectionPropsBadgesEl = document.getElementById("selection-props-badges")!;
 const compFormEl = document.getElementById("comp-form")!;
 const btnGenerateSdc = document.getElementById("btn-generate-sdc") as HTMLButtonElement;
 const btnDumpDiag = document.getElementById("btn-dump-diag") as HTMLButtonElement;
@@ -95,12 +94,21 @@ const compPreviewBox = document.getElementById("comp-preview-box")!;
 const compFilePathEl = document.getElementById("comp-file-path")!;
 const compEditorEl = document.getElementById("comp-code-editor") as HTMLTextAreaElement;
 const compNotesEl = document.getElementById("comp-notes")!;
+const compCodeContainer = document.getElementById("comp-code-container")!;
+const compAuditContainer = document.getElementById("comp-audit-container")!;
+const compReadyBannerEl = document.getElementById("comp-ready-banner")!;
+const compAuditListEl = document.getElementById("comp-audit-list")!;
+const tabCompAuditEl = document.getElementById("tab-comp-audit")!;
+const btnCopyDaReport = document.getElementById("btn-copy-da-report") as HTMLButtonElement;
 const conflictBoxEl = document.getElementById("conflict-box")!;
 const conflictMessageEl = document.getElementById("conflict-message")!;
 
 // Elements Onglet 3 (Icônes SVG)
 let currentIcons: IconsExportResult | null = null;
-let selectedIconIndex = 0;
+let focusedIconIndex = 0;
+let selectedIconIndices: Set<number> = new Set();
+let lastClickedIconIndex: number | null = null;
+let pendingIconBatchToWrite: GeneratedFile[] = [];
 let pendingExistingIconPaths: Set<string> = new Set();
 
 const btnScanIcons = document.getElementById("btn-scan-icons") as HTMLButtonElement;
@@ -109,11 +117,16 @@ const chkIconsCurrentColor = document.getElementById("chk-icons-currentcolor") a
 const chkIconsSprite = document.getElementById("chk-icons-sprite") as HTMLInputElement;
 const iconsSummaryEl = document.getElementById("icons-summary")!;
 const iconsPreviewBox = document.getElementById("icons-preview-box")!;
+const iconsSelCountEl = document.getElementById("icons-sel-count")!;
+const btnIconsSelAll = document.getElementById("btn-icons-sel-all") as HTMLButtonElement;
+const btnIconsSelNone = document.getElementById("btn-icons-sel-none") as HTMLButtonElement;
 const iconsGridEl = document.getElementById("icons-grid")!;
 const iconSelectedPathEl = document.getElementById("icon-selected-path")!;
 const iconCodeEditorEl = document.getElementById("icon-code-editor") as HTMLTextAreaElement;
 const iconsConflictBoxEl = document.getElementById("icons-conflict-box")!;
 const iconsConflictMsgEl = document.getElementById("icons-conflict-msg")!;
+const btnWriteSelectedIcons = document.getElementById("btn-write-selected-icons") as HTMLButtonElement;
+const btnWriteAllIcons = document.getElementById("btn-write-icons") as HTMLButtonElement;
 
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -157,7 +170,7 @@ function saveCurrentTokenBuffer() {
 }
 
 function saveCurrentCompBuffer() {
-  if (!currentComp) return;
+  if (!currentComp || activeCompTab === "audit") return;
   currentComp.files[activeCompTab].content = compEditorEl.value;
 }
 
@@ -233,12 +246,116 @@ function renderActiveTokenView() {
   tokenEditorEl.value = f.content;
 }
 
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function renderActiveCompFile() {
   if (!currentComp) return;
+
+  if (activeCompTab === "audit") {
+    compCodeContainer.style.display = "none";
+    compAuditContainer.style.display = "flex";
+
+    const errCount = currentComp.audit.filter((a) => a.severity === "error").length;
+    const warnCount = currentComp.audit.filter((a) => a.severity === "warn").length;
+    const infoCount = currentComp.audit.filter((a) => a.severity === "info").length;
+
+    if (errCount === 0 && warnCount === 0) {
+      compReadyBannerEl.className = "ready-banner ready-banner--ok";
+      compReadyBannerEl.textContent =
+        infoCount > 0
+          ? `✅ Prêt pour Dev (${infoCount} note(s) mineure(s))`
+          : "✅ 100% Prêt pour Dev — aucune anomalie détectée !";
+    } else if (errCount > 0) {
+      compReadyBannerEl.className = "ready-banner ready-banner--error";
+      compReadyBannerEl.textContent = `⛔ À corriger avant Ready for Dev : ${errCount} erreur(s), ${warnCount} alerte(s)`;
+    } else {
+      compReadyBannerEl.className = "ready-banner ready-banner--warn";
+      compReadyBannerEl.textContent = `⚠️ Vérifications conseillées : ${warnCount} alerte(s)${infoCount ? `, ${infoCount} info(s)` : ""}`;
+    }
+
+    if (currentComp.audit.length === 0) {
+      compAuditListEl.innerHTML = `<div class="audit-item">Tous les tokens, Text Styles et propriétés de ce composant sont propres.</div>`;
+    } else {
+      compAuditListEl.innerHTML = currentComp.audit
+        .map((a) => {
+          const sevClass =
+            a.severity === "error"
+              ? "audit-item--error"
+              : a.severity === "warn"
+              ? "audit-item--warn"
+              : "";
+          const badgeIcon =
+            a.severity === "error" ? "⛔" : a.severity === "warn" ? "⚠️" : "ℹ️";
+          const focusBtn = a.nodeId
+            ? `<button class="btn-focus-node" data-nodeid="${escapeHtml(a.nodeId)}" title="Sélectionner et zoomer sur ce calque dans Figma">Cibler</button>`
+            : "";
+          return (
+            `<div class="audit-item ${sevClass}">` +
+            `<div class="audit-item__head"><strong>${badgeIcon} ${escapeHtml(a.category)}</strong>${focusBtn}</div>` +
+            `<div>${escapeHtml(a.message)}</div>` +
+            `</div>`
+          );
+        })
+        .join("");
+
+      compAuditListEl.querySelectorAll(".btn-focus-node").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nodeId = (btn as HTMLElement).dataset.nodeid;
+          if (!nodeId) return;
+          parent.postMessage(
+            { pluginMessage: { type: "FOCUS_NODE", nodeId } },
+            "*"
+          );
+        });
+      });
+    }
+    return;
+  }
+
+  compAuditContainer.style.display = "none";
+  compCodeContainer.style.display = "flex";
   const f = currentComp.files[activeCompTab];
   compFilePathEl.textContent = f.relativePath;
   compEditorEl.value = f.content;
 }
+
+btnCopyDaReport.addEventListener("click", () => {
+  if (!currentComp) return;
+  const lines: string[] = [
+    `### Retour Audit Figma — \`${currentComp.componentSlug}\``,
+  ];
+  if (currentComp.audit.length === 0) {
+    lines.push(`- ✅ Prêt pour Dev (aucune anomalie détectée).`);
+  } else {
+    for (const a of currentComp.audit) {
+      const icon = a.severity === "error" ? "⛔" : a.severity === "warn" ? "⚠️" : "ℹ️";
+      const targetHint = a.nodeLabel ? ` *(calque : ${a.nodeLabel})*` : "";
+      lines.push(`- [ ] ${icon} **${a.category}** : ${a.message}${targetHint}`);
+    }
+  }
+  const md = lines.join("\n");
+  const ta = document.createElement("textarea");
+  ta.value = md;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand("copy");
+  document.body.removeChild(ta);
+  parent.postMessage(
+    {
+      pluginMessage: {
+        type: "NOTIFY",
+        message: "Checklist DA copiée dans le presse-papiers !",
+      },
+    },
+    "*"
+  );
+});
 
 let checkDebounceTimer: number | null = null;
 function scheduleSlugCollisionCheck() {
@@ -628,43 +745,93 @@ document.getElementById("btn-download-comp")!.addEventListener("click", async ()
 
 
 function saveCurrentIconBuffer() {
-  if (!currentIcons || !currentIcons.files[selectedIconIndex]) return;
+  if (!currentIcons || !currentIcons.files[focusedIconIndex]) return;
   const edited = iconCodeEditorEl.value;
-  currentIcons.files[selectedIconIndex].content = edited;
-  if (currentIcons.items[selectedIconIndex]) {
-    currentIcons.items[selectedIconIndex].svg = edited;
+  currentIcons.files[focusedIconIndex].content = edited;
+  if (currentIcons.items[focusedIconIndex]) {
+    currentIcons.items[focusedIconIndex].svg = edited;
   }
 }
 
 iconCodeEditorEl.addEventListener("input", saveCurrentIconBuffer);
 
+function updateIconsSelectionUi() {
+  if (!currentIcons) return;
+  const selCount = selectedIconIndices.size;
+  const totalCount = currentIcons.items.length;
+  iconsSelCountEl.textContent = `${selCount} / ${totalCount} sélectionnée(s) (Maj+clic = plage)`;
+  btnWriteSelectedIcons.disabled = selCount === 0;
+  btnWriteSelectedIcons.textContent = `Exporter la sélection (${selCount})`;
+  btnWriteAllIcons.textContent = `Tout exporter (${totalCount})`;
+}
+
 function renderIconsGridAndSelected() {
   if (!currentIcons || currentIcons.files.length === 0) return;
 
   iconsGridEl.innerHTML = currentIcons.items
-    .map(
-      (it, idx) =>
-        `<div class="icon-cell ${idx === selectedIconIndex ? "active" : ""}" data-iidx="${idx}" title="${it.rawName} (${it.width}x${it.height})">` +
+    .map((it, idx) => {
+      const isSel = selectedIconIndices.has(idx);
+      const isFoc = idx === focusedIconIndex;
+      return (
+        `<div class="icon-cell ${isSel ? "selected" : ""} ${isFoc ? "focused" : ""}" data-iidx="${idx}" title="${escapeHtml(it.rawName)} (${it.width}x${it.height}) — Clic : (dé)cocher">` +
+        `<span class="icon-cell__check">${isSel ? "✓" : ""}</span>` +
         `<div class="icon-cell__svg">${it.svg}</div>` +
-        `<div class="icon-cell__name">${it.slug}</div>` +
+        `<div class="icon-cell__name">${escapeHtml(it.slug)}</div>` +
         `</div>`
-    )
+      );
+    })
     .join("");
 
   iconsGridEl.querySelectorAll(".icon-cell").forEach((cell) => {
-    cell.addEventListener("click", () => {
+    cell.addEventListener("click", (ev) => {
       saveCurrentIconBuffer();
-      selectedIconIndex = parseInt((cell as HTMLElement).dataset.iidx || "0", 10) || 0;
+      const idx = parseInt((cell as HTMLElement).dataset.iidx || "0", 10) || 0;
+      const mouseEv = ev as MouseEvent;
+
+      if (mouseEv.shiftKey && lastClickedIconIndex !== null) {
+        const start = Math.min(lastClickedIconIndex, idx);
+        const end = Math.max(lastClickedIconIndex, idx);
+        const shouldSelect = !selectedIconIndices.has(idx);
+        for (let i = start; i <= end; i++) {
+          if (shouldSelect) selectedIconIndices.add(i);
+          else selectedIconIndices.delete(i);
+        }
+      } else {
+        if (selectedIconIndices.has(idx)) {
+          selectedIconIndices.delete(idx);
+        } else {
+          selectedIconIndices.add(idx);
+        }
+      }
+
+      lastClickedIconIndex = idx;
+      focusedIconIndex = idx;
+      updateIconsSelectionUi();
       renderIconsGridAndSelected();
     });
   });
 
-  const activeFile = currentIcons.files[selectedIconIndex] || currentIcons.files[0];
+  updateIconsSelectionUi();
+
+  const activeFile = currentIcons.files[focusedIconIndex] || currentIcons.files[0];
   if (activeFile) {
     iconSelectedPathEl.textContent = activeFile.relativePath;
     iconCodeEditorEl.value = activeFile.content;
   }
 }
+
+btnIconsSelAll.addEventListener("click", () => {
+  if (!currentIcons) return;
+  for (let i = 0; i < currentIcons.items.length; i++) {
+    selectedIconIndices.add(i);
+  }
+  renderIconsGridAndSelected();
+});
+
+btnIconsSelNone.addEventListener("click", () => {
+  selectedIconIndices.clear();
+  renderIconsGridAndSelected();
+});
 
 btnScanIcons.addEventListener("click", () => {
   iconsConflictBoxEl.style.display = "none";
@@ -686,17 +853,18 @@ btnScanIcons.addEventListener("click", () => {
   );
 });
 
-document.getElementById("btn-write-icons")!.addEventListener("click", async () => {
-  if (!currentIcons || !currentIcons.files.length) return;
+async function triggerIconsBatchWrite(targetFiles: GeneratedFile[]) {
+  if (!targetFiles.length) return;
   saveCurrentIconBuffer();
+  pendingIconBatchToWrite = targetFiles;
   iconsConflictBoxEl.style.display = "none";
   try {
-    await writeFiles(currentIcons.files, {
+    await writeFiles(targetFiles, {
       overwrite: false,
       onConflict: (conflicts) => {
         pendingExistingIconPaths = new Set(conflicts);
-        const newCount = currentIcons!.files.length - conflicts.length;
-        iconsConflictMsgEl.textContent = `${conflicts.length} icône(s) existent déjà dans ce dossier (${newCount} nouvelle(s)).`;
+        const newCount = targetFiles.length - conflicts.length;
+        iconsConflictMsgEl.textContent = `${conflicts.length} icône(s) sur ${targetFiles.length} existent déjà (${newCount} nouvelle(s)).`;
         iconsConflictBoxEl.style.display = "block";
       },
     });
@@ -712,20 +880,39 @@ document.getElementById("btn-write-icons")!.addEventListener("click", async () =
       "*"
     );
   }
+}
+
+btnWriteSelectedIcons.addEventListener("click", async () => {
+  if (!currentIcons) return;
+  saveCurrentIconBuffer();
+  const selectedFiles: GeneratedFile[] = [];
+  const sortedIndices = Array.from(selectedIconIndices).sort((a, b) => a - b);
+  for (const idx of sortedIndices) {
+    if (currentIcons.files[idx]) {
+      selectedFiles.push(currentIcons.files[idx]);
+    }
+  }
+  // Si l'option _sprite.svg a été générée (dernier fichier au-delà de items.length), on ne l'ajoute sur "Tout exporter" ou si tout est coché
+  await triggerIconsBatchWrite(selectedFiles);
+});
+
+btnWriteAllIcons.addEventListener("click", async () => {
+  if (!currentIcons || !currentIcons.files.length) return;
+  await triggerIconsBatchWrite(currentIcons.files);
 });
 
 document.getElementById("btn-force-icons")!.addEventListener("click", async () => {
-  if (!currentIcons || !currentIcons.files.length) return;
+  if (!pendingIconBatchToWrite.length) return;
   saveCurrentIconBuffer();
   iconsConflictBoxEl.style.display = "none";
-  await writeFiles(currentIcons.files, { overwrite: true });
+  await writeFiles(pendingIconBatchToWrite, { overwrite: true });
 });
 
 document.getElementById("btn-skip-existing-icons")!.addEventListener("click", async () => {
-  if (!currentIcons || !currentIcons.files.length) return;
+  if (!pendingIconBatchToWrite.length) return;
   saveCurrentIconBuffer();
   iconsConflictBoxEl.style.display = "none";
-  const onlyNew = currentIcons.files.filter(
+  const onlyNew = pendingIconBatchToWrite.filter(
     (f) => !pendingExistingIconPaths.has(f.relativePath)
   );
   if (onlyNew.length === 0) {
@@ -733,7 +920,7 @@ document.getElementById("btn-skip-existing-icons")!.addEventListener("click", as
       {
         pluginMessage: {
           type: "NOTIFY",
-          message: "Aucune nouvelle icône à ajouter.",
+          message: "Aucune nouvelle icône à ajouter dans ce lot.",
         },
       },
       "*"
@@ -815,7 +1002,6 @@ window.onmessage = (event) => {
     const sel = msg.payload as SelectionSummary | null;
     if (!sel) {
       selectionSummaryEl.textContent = "Sélectionne un composant ou une variante.";
-      selectionPropsBadgesEl.style.display = "none";
       compFormEl.style.display = "none";
       btnGenerateSdc.disabled = true;
       btnDumpDiag.disabled = true;
@@ -836,22 +1022,7 @@ window.onmessage = (event) => {
     populateCategoriesSelect(sel.suggestedCategory);
     checkComponentCollisionLive();
 
-    if (sel.properties.length > 0) {
-      selectionPropsBadgesEl.style.display = "flex";
-      selectionPropsBadgesEl.innerHTML = sel.properties
-        .map((p) => {
-          if (p.classification === "ignored") {
-            return `<span class="badge badge--muted" title="Ignoré (géré par CSS global)">${p.name}</span>`;
-          }
-          if (p.classification === "state") {
-            return `<span class="badge badge--ok" title="Converti en :hover / :focus / :disabled">${p.name} (:pseudo)</span>`;
-          }
-          return `<span class="badge">${p.name} (${p.variantOptions.length || p.type})</span>`;
-        })
-        .join("");
-    } else {
-      selectionPropsBadgesEl.style.display = "none";
-    }
+
   }
 
   if (msg.type === "COMPONENT_GENERATED") {
@@ -859,9 +1030,22 @@ window.onmessage = (event) => {
     btnGenerateSdc.textContent = "Ré-analyser";
     currentComp = msg.payload as ComponentExportResult;
 
-    document.getElementById("tab-comp-yml")!.textContent = currentComp.files.yml.label;
-    document.getElementById("tab-comp-twig")!.textContent = currentComp.files.twig.label;
-    document.getElementById("tab-comp-scss")!.textContent = currentComp.files.scss.label;
+    document.getElementById("tab-comp-yml")!.textContent = ".yml";
+    document.getElementById("tab-comp-twig")!.textContent = ".twig";
+    document.getElementById("tab-comp-scss")!.textContent = ".scss";
+
+    const importantIssues = currentComp.audit.filter(
+      (a) => a.severity === "error" || a.severity === "warn"
+    ).length;
+    tabCompAuditEl.textContent =
+      importantIssues > 0 ? `Audit DA (${importantIssues})` : `Audit DA ✅`;
+
+    // Si le plugin tourne en mode autonome chez la DA (hors Vite), ouvre directement l'onglet Audit DA !
+    if (!bridgeConnected) {
+      activeCompTab = "audit";
+      document.querySelectorAll(".comp-subtab").forEach((b) => b.classList.remove("active"));
+      tabCompAuditEl.classList.add("active");
+    }
 
     compNotesEl.innerHTML = currentComp.notes.map((n) => `• ${n}`).join("<br/>");
     compPreviewBox.style.display = "flex";
@@ -894,7 +1078,9 @@ window.onmessage = (event) => {
     btnScanIcons.disabled = false;
     btnScanIcons.textContent = "Ré-extraire";
     currentIcons = msg.payload as IconsExportResult;
-    selectedIconIndex = 0;
+    focusedIconIndex = 0;
+    selectedIconIndices = new Set();
+    lastClickedIconIndex = null;
 
     iconsSummaryEl.style.display = "flex";
     iconsSummaryEl.innerHTML = [

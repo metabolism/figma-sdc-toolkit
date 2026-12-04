@@ -110,6 +110,15 @@
     "propNameMap": {
       "libelle": "label",
       "sous_texte": "subtext"
+    },
+    "audit": {
+      "requireDescription": true,
+      "requireTextStyles": true,
+      "requireBoundColors": true,
+      "requireBoundSpacing": true,
+      "disallowedFontFamilies": [
+        "Inter"
+      ]
     }
   },
   "icons": {

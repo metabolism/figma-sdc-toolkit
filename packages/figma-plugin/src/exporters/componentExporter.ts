@@ -27,6 +27,7 @@ import {
   getNormalizedTypographyConfig,
 } from "../shared/normalizeConfig";
 import { buildRegistry, VariableRegistry } from "./tokensExporter";
+import { auditComponentForDa } from "./componentAuditor";
 
 function sanitizeFigmaText(raw: string): string {
   return raw
@@ -2282,10 +2283,20 @@ export async function generateComponentSdc(
       modifierBlocks,
     });
 
+    const audit = await auditComponentForDa({
+      target,
+      baseVariant,
+      config,
+      tCfg,
+      cCfg,
+      registry,
+    });
+
     return {
       componentSlug: slug,
       category,
       notes,
+      audit,
       files: {
         yml: {
           label: `${slug}.component.yml`,
@@ -2344,10 +2355,20 @@ export async function generateComponentSdc(
       figmaProps,
       ctx
     );
+    const molAudit = await auditComponentForDa({
+      target,
+      baseVariant: target,
+      config,
+      tCfg,
+      cCfg,
+      registry,
+    });
+
     return {
       componentSlug: slug,
       category,
       notes,
+      audit: molAudit,
       files: {
         yml: {
           label: `${slug}.component.yml`,
@@ -2414,10 +2435,20 @@ export async function generateComponentSdc(
   }
   const singleSnap = await extractVariantSnapshot(target, false, ctx);
 
+  const atomAudit = await auditComponentForDa({
+    target,
+    baseVariant: target,
+    config,
+    tCfg,
+    cCfg,
+    registry,
+  });
+
   return {
     componentSlug: slug,
     category,
     notes,
+    audit: atomAudit,
     files: {
       yml: {
         label: `${slug}.component.yml`,

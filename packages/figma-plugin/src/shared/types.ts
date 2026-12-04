@@ -40,6 +40,13 @@ export interface ComponentPipelineConfig {
   preferSassSpaceAliases?: boolean;
   sassSpaceAliasMap?: Record<string, string>;
   propNameMap?: Record<string, string>;
+  audit?: {
+    requireDescription?: boolean;
+    requireTextStyles?: boolean;
+    requireBoundColors?: boolean;
+    requireBoundSpacing?: boolean;
+    disallowedFontFamilies?: string[];
+  };
   responsiveProp?: {
     propName: string;
     baseValue: string;
@@ -163,10 +170,19 @@ export interface ComponentGenerateOptions {
   collapseAnimationClones: boolean;
 }
 
+export interface ComponentAuditItem {
+  severity: "error" | "warn" | "info";
+  category: string;
+  message: string;
+  nodeId?: string;
+  nodeLabel?: string;
+}
+
 export interface ComponentExportResult {
   componentSlug: string;
   category: string;
   notes: string[];
+  audit: ComponentAuditItem[];
   files: {
     yml: GeneratedFile;
     twig: GeneratedFile;
